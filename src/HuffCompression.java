@@ -39,4 +39,26 @@ public class HuffCompression {
     return queue.remove();
   }
 
+  public static String[] generateCodes(ByteNode root){
+    String[] codes = new String[256];  
+    if(root == null){
+      return codes;
+    }
+
+    if(root.isLeaf()){
+      codes[root.smallest] = "0" ;
+      return codes;
+    }
+    findCodes(root, "", codes);
+    return codes;
+  }
+
+  private static void findCodes(ByteNode node, String path, String[] codes){
+    if(node.isLeaf()){
+      codes[node.smallest] =  path;
+      return;
+    }
+    findCodes(node.left, path + "0", codes);
+    findCodes(node.right, path + "1", codes);
+  }
 }
