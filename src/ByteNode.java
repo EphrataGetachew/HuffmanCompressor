@@ -2,6 +2,7 @@ public class ByteNode {
 
     byte value;
     int frequency;
+    int smallest;
 
     ByteNode left;
     ByteNode right;
@@ -10,6 +11,7 @@ public class ByteNode {
     public ByteNode(byte value, int frequency) {
         this.value = value;
         this.frequency = frequency;
+        this.smallest = Byte.toUnsignedInt(value);
         this.left = null;
         this.right = null;
     }
@@ -20,6 +22,7 @@ public class ByteNode {
         this.right = right;
 
         this.frequency = left.frequency + right.frequency;
+        this.smallest = Math.min(left.smallest, right.smallest);
     }
 
     
