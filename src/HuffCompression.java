@@ -13,4 +13,30 @@ public class HuffCompression {
 
         return frequencies;
     }
+  public static ByteNode buildTree(int[]frequencies){
+    PriorityQueue<ByteNode> queue = new PriorityQueue<>((a, b) -> {
+      if(a.frequency != b.frequency){
+        return Integer.compare(a.frequency, b.frequency);
+      }
+      return Integer.compare(a.smallest, b.smallest);
+    });
+  
+
+  for (int i = 0;i < 256; i++){
+    if(frequencies[i]>0){
+      queue.add(new ByteNode((byte) i , frequencies[i]));
+    }
+  }
+  if(queue.isEmpty()){
+      return null;
+    }
+  while (queue.size() > 1){
+      ByteNode first = queue.remove();
+      ByteNode second = queue.remove();
+
+      queue.add(new ByteNode(first, second));
+  }
+    return queue.remove();
+  }
+
 }
