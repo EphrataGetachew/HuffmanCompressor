@@ -1,7 +1,12 @@
 import java.util.*;
+import java.io.ByteArrayOutputStream;
+import java.io.DataOutputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
 
 public class HuffCompression {
 
+    
     public static int[] getFrequencies(byte[] data) {
 
         int[] frequencies = new int[256];
@@ -13,52 +18,136 @@ public class HuffCompression {
 
         return frequencies;
     }
-  public static ByteNode buildTree(int[]frequencies){
-    PriorityQueue<ByteNode> queue = new PriorityQueue<>((a, b) -> {
-      if(a.frequency != b.frequency){
-        return Integer.compare(a.frequency, b.frequency);
-      }
-      return Integer.compare(a.smallest, b.smallest);
-    });
-  
 
-  for (int i = 0;i < 256; i++){
-    if(frequencies[i]>0){
-      queue.add(new ByteNode((byte) i , frequencies[i]));
-    }
-  }
-  if(queue.isEmpty()){
-      return null;
-    }
-  while (queue.size() > 1){
-      ByteNode first = queue.remove();
-      ByteNode second = queue.remove();
+    
+    public static ByteNode buildTree(int[] frequencies) {
 
-      queue.add(new ByteNode(first, second));
-  }
-    return queue.remove();
-  }
+        PriorityQueue<ByteNode> queue = new PriorityQueue<>((a, b) -> {
 
-  public static String[] generateCodes(ByteNode root){
-    String[] codes = new String[256];  
-    if(root == null){
-      return codes;
+            if (a.frequency != b.frequency) {
+                return Integer.compare(a.frequency, b.frequency);
+            }
+
+            return Integer.compare(a.smallest, b.smallest);
+        });
+
+        for (int i = 0; i < 256; i++) {
+
+            if (frequencies[i] > 0) {
+                queue.add(new ByteNode((byte) i, frequencies[i]));
+            }
+        }
+
+        if (queue.isEmpty()) {
+            return null;
+        }
+
+        while (queue.size() > 1) {
+
+            ByteNode first = queue.remove();
+            ByteNode second = queue.remove();
+
+            queue.add(new ByteNode(first, second));
+        }
+
+        return queue.remove();
     }
 
-    if(root.isLeaf()){
-      codes[root.smallest] = "0" ;
-      return codes;
-    }
-    findCodes(root, "", codes);
-    return codes;
-  }
+    
+    public static String[] generateCodes(ByteNode root) {
 
-  private static void findCodes(ByteNode node, String path, String[] codes){
-    if(node.isLeaf()){
-      codes[node.smallest] =  path;
-      return;
+        String[] codes = new String[256];
+
+        if (root == null) {
+            return codes;
+        }
+
+        if (root.isLeaf()) {
+            codes[root.smallest] = "0";
+            return codes;
+        }
+
+        findCodes(root, "", codes);
+
+        return codes;
     }
-    findCodes(node.left, path + "0", codes);
-    findCodes(node.right, path + "1", codes);
-  }
+
+    private static void findCodes(ByteNode node, String path, String[] codes) {
+
+        if (node.isLeaf()) {
+            codes[node.smallest] = path;
+            return;
+        }
+
+        findCodes(node.left, path + "0", codes);
+        findCodes(node.right, path + "1", codes);
+    }
+
+    
+    public static byte[] packBits(byte[] data, String[] codes) {
+
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+
+        int currentByte = 0;
+        int bitCount = 0;
+
+        for (byte b : data) {
+
+            int value = Byte.toUnsignedInt(b);
+            String code = codes[value];
+
+            if (code == null) {
+                throw new IllegalArgumentException("Missing Huffman code");
+            }
+
+            for (int i = 0; i < code.length(); i++) {
+
+                int bit = code.charAt(i) - '0';
+
+                currentByte = (currentByte << 1) | bit;
+                bitCount++;
+
+                if (bitCount == 8) {
+
+                    output.write(currentByte);
+
+                    currentByte = 0;
+                    bitCount = 0;
+                }
+            }
+        }
+
+        if (bitCount > 0) {
+
+            currentByte = currentByte << (8 - bitCount);
+
+            output.write(currentByte);
+        }
+
+        return output.toByteArray();
+    }
+
+    public static void writeArchive(
+            String fileName,
+            byte[] data,
+            int[] frequencies,
+            byte[] packedData) throws IOException {
+
+        try (DataOutputStream output =
+                     new DataOutputStream(new FileOutputStream(fileName))) {
+
+            
+            output.writeBytes("HUF1");
+
+            
+            for (int frequency : frequencies) {
+                output.writeInt(frequency);
+            }
+
+            
+            output.write(packedData);
+        }
+    }
+
 }
+
