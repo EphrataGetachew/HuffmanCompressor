@@ -3,6 +3,9 @@ import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.DataInputStream;
+import java.io.FileInputStream;
+import java.io.IOException;
 
 public class HuffCompression {
 
@@ -146,6 +149,36 @@ public class HuffCompression {
 
             
             output.write(packedData);
+        }
+    }
+   
+    public static ArchiveData readArchive(String fileName) throws IOException {
+
+        try (DataInputStream input =
+                    new DataInputStream(new FileInputStream(fileName))) {
+
+            // Read the magic header
+            byte[] magic = new byte[4];
+            input.readFully(magic);
+
+            String header = new String(magic);
+
+            if (!header.equals("HUF1")) {
+                throw new IOException("Invalid archive format");
+            }
+
+            // Read the 256 frequency values
+            int[] frequencies = new int[256];
+
+            for (int i = 0; i < 256; i++) {
+                frequencies[i] = input.readInt();
+            }
+
+            // Read the compressed payload
+            byte[] packedData = input.readAllBytes();
+
+            // Return the extracted archive information
+            return new ArchiveData(frequencies, packedData);
         }
     }
 
