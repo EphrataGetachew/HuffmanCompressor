@@ -1,5 +1,6 @@
-import java.io.FileInputStream;
-import java.io.DataInputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 public class ArchiveWritingTest {
 
@@ -27,26 +28,15 @@ public class ArchiveWritingTest {
         System.out.println("Archive created successfully!");
 
         
-        try (DataInputStream input =
-                     new DataInputStream(new FileInputStream("test.huf"))) {
+        // The header the assignment expects for these four bytes
+        String expectedHeader = "HUF1\n3\n65 2\n66 1\n67 1\n";
 
-            byte[] magic = new byte[4];
-            input.readFully(magic);
+        byte[] file = Files.readAllBytes(Path.of("test.huf"));
+        String text = new String(file, StandardCharsets.ISO_8859_1);
 
-            System.out.println("Magic: " + new String(magic));
+        System.out.println("Header correct: " + text.startsWith(expectedHeader));
 
-            int totalFrequency = 0;
-
-            for (int i = 0; i < 256; i++) {
-                totalFrequency += input.readInt();
-            }
-
-            System.out.println("Total frequency: " + totalFrequency);
-
-            byte[] payload = input.readAllBytes();
-
-            System.out.println("Payload length: " + payload.length);
-        }
+        int payloadLength = file.length - expectedHeader.length();
+        System.out.println("Payload length: " + payloadLength);
     }
 }
-
