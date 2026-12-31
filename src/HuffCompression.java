@@ -138,18 +138,26 @@ public class HuffCompression {
 
         try (DataOutputStream output =
                      new DataOutputStream(new FileOutputStream(fileName))) {
-
-            
-            output.writeBytes("HUF1");
-
-            
-            for (int frequency : frequencies) {
-                output.writeInt(frequency);
-            }
-
-            
-            output.write(packedData);
+      int total = 0;
+      
+      for (int frequency: frequencies){
+        if(frequency > 0){
+          total++;
         }
+      }
+
+      output.writeBytes("HUF1\n");
+      output.writeBytes(total + "\n");
+
+      for(int i = 0; i < 256 ; i++){
+        if (frequencies[i] > 0){
+        output.writeBytes(i + " " + frequencies[i] + "\n");
+        }
+      }
+      if(total > 1){
+        output.write(packedData);
+      }
+        } 
     }
    
     public static ArchiveData readArchive(String fileName) throws IOException {
@@ -157,30 +165,61 @@ public class HuffCompression {
         try (DataInputStream input =
                     new DataInputStream(new FileInputStream(fileName))) {
 
-            // Read the magic header
-            byte[] magic = new byte[4];
-            input.readFully(magic);
-
-            String header = new String(magic);
-
-            if (!header.equals("HUF1")) {
+            if (!readLine(input).equals("HUF1")) {
                 throw new IOException("Invalid archive format");
             }
 
-            // Read the 256 frequency values
-            int[] frequencies = new int[256];
-
-            for (int i = 0; i < 256; i++) {
-                frequencies[i] = input.readInt();
+            int distinct = readNumber(readLine(input));
+            if (distinct < 0 || distinct > 256) {
+                throw new IOException("archive is damaged: bad header");
             }
 
-            // Read the compressed payload
-            byte[] packedData = input.readAllBytes();
+            int[] frequencies = new int[256];
+            int previous = -1;
 
-            // Return the extracted archive information
+            for (int i = 0; i < distinct; i++) {
+                String[] parts = readLine(input).split(" ", -1);
+                if (parts.length != 2) {
+                    throw new IOException("archive is damaged ; bad table line");
+                }
+
+                int value = readNumber(parts[0]);
+                int count = readNumber(parts[1]);
+                if (value <= previous || value > 255 || count <= 0) {
+                    throw new IOException("archive is damaged -> bad table line");
+                }
+
+                frequencies[value] = count;
+                previous = value;
+            }
+
+            byte[] packedData = input.readAllBytes();
             return new ArchiveData(frequencies, packedData);
         }
     }
+
+    private static String readLine(DataInputStream input) throws IOException {
+        StringBuilder line = new StringBuilder();
+        int c = input.read();
+
+        while (c != '\n') {
+            if (c == -1 || line.length() > 20) {
+                throw new IOException("archive is damaged=> header is incomplete");
+            }
+            line.append((char) c);
+            c = input.read();
+        }
+        return line.toString();
+    }
+
+    private static int readNumber(String text) throws IOException {
+        try {
+            return Integer.parseInt(text);
+        } catch (NumberFormatException e) {
+            throw new IOException("archive is damaged: expected a number");
+        }
+    }
+
   public static byte[] decode(ArchiveData archive) throws IOException{
     ByteNode root = buildTree(archive.frequencies);
     ByteArrayOutputStream output = new ByteArrayOutputStream();
@@ -216,7 +255,7 @@ public class HuffCompression {
       }
     }
     if (written < total) {
-        throw new IOException("Archive is damaged: data ends too early");
+        throw new IOException("archive is damaged, data ends too early");
     }
     return output.toByteArray();
   }
