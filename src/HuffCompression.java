@@ -181,6 +181,45 @@ public class HuffCompression {
             return new ArchiveData(frequencies, packedData);
         }
     }
+  public static byte[] decode(ArchiveData archive) throws IOException{
+    ByteNode root = buildTree(archive.frequencies);
+    ByteArrayOutputStream output = new ByteArrayOutputStream();
+
+    if(root == null){
+      return output.toByteArray();
+    }
+
+    int total = root.frequency;
+
+    if(root.isLeaf()){
+      for(int i =0 ; i< total; i++){
+        output.write(root.value);
+      }
+      return output.toByteArray();
+    }
+    ByteNode node = root;
+    int written = 0;
+
+    for(byte b : archive.packedData){
+      for(int seat = 0; seat <8 && written < total ; seat++){
+        int bit = (b >> (7 - seat)) & 1;
+        if (bit == 0) {
+                node = node.left;
+            } else {
+                node = node.right;
+            }
+            if (node.isLeaf()) {
+                output.write(node.value);
+                written++;
+                node = root;
+            }
+      }
+    }
+    if (written < total) {
+        throw new IOException("Archive is damaged: data ends too early");
+    }
+    return output.toByteArray();
+  }
 
 }
 
